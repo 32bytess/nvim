@@ -73,10 +73,19 @@ return {
 	-- none lsp (formatters,linters)
 	{
 		"WhoIsSethDaniel/mason-tool-installer.nvim",
-		event = "VeryLazy",
+		-- event = "VeryLazy",
 		dependencies = { "williamboman/mason.nvim" },
 		opts = {
-			ensure_installed = { "shfmt", "black", "flake8", "shellcheck", "netcoredbg", "goimports", "sql-formatter" },
+			ensure_installed = {
+				"shfmt",
+				"ruff",
+				"flake8",
+				"shellcheck",
+				"netcoredbg",
+				"goimports",
+				"sql-formatter",
+				"oxfmt",
+			},
 		},
 	},
 	{

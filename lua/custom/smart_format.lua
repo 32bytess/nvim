@@ -1,9 +1,6 @@
 local M = {}
 
 function M.smart_format()
-	if vim.bo.filetype == "markdown" then
-		return
-	end
 	local has_formatter = false
 	local ok, conform = pcall(require, "conform")
 	if ok then
@@ -23,7 +20,7 @@ function M.smart_format()
 		end
 	end
 
-	if not has_formatter then
+	if not has_formatter and vim.bo.filetype ~= "markdown" then
 		local view = vim.fn.winsaveview()
 		if vim.api.nvim_get_mode().mode:lower():find("v") then
 			vim.cmd("normal! =")
