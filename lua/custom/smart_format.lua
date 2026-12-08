@@ -6,7 +6,10 @@ function M.smart_format()
 	if ok then
 		local formatters = conform.list_formatters(0)
 		if #formatters > 0 then
-			conform.format({ lsp_format = "fallback" })
+			-- Pint (PHP-CS-Fixer) and blade-formatter (Node) can exceed 1s on cold runs
+			local ft = vim.bo.filetype
+			local timeout_ms = (ft == "php" or ft == "blade") and 3000 or 1000
+			conform.format({ timeout_ms = timeout_ms, lsp_format = "fallback" })
 			has_formatter = true
 		end
 	end
