@@ -20,6 +20,7 @@ vim.o.inccommand = "split"
 
 vim.o.undofile = true
 vim.o.confirm = true
+vim.opt.colorcolumn = "80"
 
 -- Deferred: clipboard provider detection is slow and not needed at startup
 vim.schedule(function()

@@ -10,6 +10,9 @@ return {
 		formatters_by_ft = {
 			lua = { "stylua" },
 			python = { "ruff_format" },
+			-- Laravel Pint (vendor/bin/pint) — the style Laravel ships with
+			php = { "pint" },
+			blade = { "blade-formatter" },
 			sh = { "shfmt" },
 			bash = { "shfmt" },
 			dart = { "dart_format" },
@@ -45,8 +48,11 @@ return {
 			if too_large(bufnr) then
 				return nil
 			end
+			-- Pint (PHP-CS-Fixer) and blade-formatter (Node) can exceed 1s on cold runs
+			local ft = vim.bo[bufnr].filetype
+			local timeout_ms = (ft == "php" or ft == "blade") and 3000 or 1000
 			-- C# has no conform formatter on purpose: Roslyn (easy_dotnet) formats it like Visual Studio
-			return { timeout_ms = 1000, lsp_format = "fallback" }
+			return { timeout_ms = timeout_ms, lsp_format = "fallback" }
 		end,
 	},
 }

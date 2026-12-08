@@ -6,7 +6,7 @@ vim.lsp.config("lua_ls", {
 		Lua = {
 			runtime = { version = "LuaJIT" },
 			workspace = { checkThirdParty = false },
-			diagnostics = { globals = { "vim", "require" } },
+			diagnostics = { globals = { "vim", "require", "Laravel" } },
 		},
 	},
 })
@@ -21,6 +21,23 @@ vim.lsp.config("pylsp", {
 	cmd = { "pylsp" },
 	filetypes = { "python" },
 	root_markers = { ".git" },
+})
+
+-- Intelephense: PHP/Laravel. It understands Composer autoloading, so vendor/
+-- classes (Eloquent, facades, framework helpers) resolve out of the box.
+vim.lsp.config("intelephense", {
+	cmd = { "intelephense", "--stdio" },
+	filetypes = { "php" },
+	root_markers = { "composer.json", "composer.lock", ".git" },
+	settings = {
+		intelephense = {
+			telemetry = { enabled = false },
+			-- laravel.nvim writes a generated doc-block file into vendor/; the
+			-- default 1 MB cap is too small to index it.
+			files = { maxSize = 2000000 },
+			completion = { insertUseDeclaration = true },
+		},
+	},
 })
 
 vim.lsp.config("gopls", {
@@ -52,6 +69,7 @@ vim.lsp.enable("lua_ls")
 vim.lsp.enable("bashls")
 vim.lsp.enable("pylsp")
 vim.lsp.enable("gopls")
+vim.lsp.enable("intelephense")
 
 return {
 	{
@@ -66,7 +84,7 @@ return {
 		event = "VeryLazy",
 		config = function()
 			require("mason-lspconfig").setup({
-				ensure_installed = { "lua_ls", "stylua", "bashls", "pylsp", "gopls" },
+				ensure_installed = { "lua_ls", "stylua", "bashls", "pylsp", "gopls", "intelephense" },
 			})
 		end,
 	},
@@ -85,6 +103,7 @@ return {
 				"goimports",
 				"sql-formatter",
 				"oxfmt",
+				"blade-formatter",
 			},
 		},
 	},
