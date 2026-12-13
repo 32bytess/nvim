@@ -12,6 +12,7 @@ return {
 			bash = { "shfmt" },
 			dart = { "dart_format" },
 			go = { "goimports", "gofmt" },
+			rust = { "rustfmt" },
 			sql = { "sql_formatter" },
 			javascript = { "oxfmt" },
 			javascriptreact = { "oxfmt" },

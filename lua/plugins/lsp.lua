@@ -260,6 +260,81 @@ vim.lsp.config("tailwindcss", {
 	},
 })
 
+vim.lsp.config("rust_analyzer", {
+	cmd = { "rust-analyzer" },
+	filetypes = { "rust" },
+	root_dir = function(bufnr, on_dir)
+		local fname = vim.api.nvim_buf_get_name(bufnr)
+		local rust_project = vim.fs.root(fname, { "rust-project.json" })
+		if rust_project then
+			on_dir(rust_project)
+			return
+		end
+		local cargo_root = vim.fs.root(fname, { "Cargo.toml" })
+		if cargo_root then
+			-- Prefer an enclosing Cargo workspace root if present
+			local workspace_root = cargo_root
+			local parent = vim.fs.dirname(cargo_root)
+			while parent and parent ~= vim.fs.dirname(parent) do
+				local ok, lines = pcall(vim.fn.readfile, parent .. "/Cargo.toml")
+				if ok and table.concat(lines, "\n"):find("%[workspace%]") then
+					workspace_root = parent
+				end
+				parent = vim.fs.dirname(parent)
+			end
+			on_dir(workspace_root)
+			return
+		end
+		local git_root = vim.fs.root(fname, { ".git" })
+		if git_root then
+			on_dir(git_root)
+		end
+	end,
+	-- Neovim does not advertise file watching on Linux, so rust-analyzer misses
+	-- Cargo.toml / build.rs / generated file changes made outside the editor.
+	capabilities = {
+		workspace = {
+			didChangeWatchedFiles = { dynamicRegistration = true },
+		},
+	},
+	settings = {
+		["rust-analyzer"] = {
+			cargo = {
+				allFeatures = true,
+				loadOutDirsFromCheck = true,
+				buildScripts = { enable = true },
+			},
+			checkOnSave = true,
+			check = {
+				command = "clippy",
+				extraArgs = { "--no-deps" },
+			},
+			diagnostics = { enable = true },
+			procMacro = { enable = true },
+			files = {
+				excludeDirs = {
+					".direnv",
+					".git",
+					".github",
+					".gitlab",
+					"bin",
+					"node_modules",
+					"target",
+					"venv",
+					".venv",
+				},
+			},
+			inlayHints = {
+				bindingModeHints = { enable = false },
+				chainingHints = { enable = true },
+				closingBraceHints = { enable = true, minLines = 25 },
+				parameterHints = { enable = true },
+				typeHints = { enable = true },
+			},
+		},
+	},
+})
+
 vim.lsp.config("*", {
 	on_attach = require("custom.lsp_attach").on_attach,
 })
@@ -272,6 +347,7 @@ vim.lsp.enable("intelephense")
 vim.lsp.enable("vtsls")
 vim.lsp.enable("eslint")
 vim.lsp.enable("tailwindcss")
+vim.lsp.enable("rust_analyzer")
 
 return {
 	{
@@ -296,6 +372,7 @@ return {
 					"vtsls",
 					"eslint",
 					"tailwindcss",
+					"rust_analyzer",
 				},
 			})
 		end,

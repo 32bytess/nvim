@@ -22,6 +22,7 @@ local parsers = {
 	"jsdoc",
 	"css",
 	"go",
+	"rust",
 	"dart",
 	"c_sharp",
 	"xml",
