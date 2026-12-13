@@ -61,6 +61,205 @@ vim.lsp.config("gopls", {
 	},
 })
 
+vim.lsp.config("vtsls", {
+	cmd = { "vtsls", "--stdio" },
+	filetypes = {
+		"javascript",
+		"javascriptreact",
+		"javascript.jsx",
+		"typescript",
+		"typescriptreact",
+		"typescript.tsx",
+	},
+	root_markers = { "tsconfig.json", "jsconfig.json", "package.json", ".git" },
+	settings = {
+		complete_function_calls = true,
+		vtsls = {
+			enableMoveToFileCodeAction = true,
+			autoUseWorkspaceTsdk = true,
+			experimental = {
+				maxInlayHintLength = 30,
+				completion = {
+					enableServerSideFuzzyMatch = true,
+				},
+			},
+		},
+		typescript = {
+			updateImportsOnFileMove = { enabled = "always" },
+			suggest = { completeFunctionCalls = true },
+			inlayHints = {
+				enumMemberValues = { enabled = true },
+				functionLikeReturnTypes = { enabled = true },
+				parameterNames = { enabled = "literals" },
+				parameterTypes = { enabled = true },
+				propertyDeclarationTypes = { enabled = true },
+				variableTypes = { enabled = false },
+			},
+		},
+		javascript = {
+			updateImportsOnFileMove = { enabled = "always" },
+			suggest = { completeFunctionCalls = true },
+			inlayHints = {
+				enumMemberValues = { enabled = true },
+				functionLikeReturnTypes = { enabled = true },
+				parameterNames = { enabled = "literals" },
+				parameterTypes = { enabled = true },
+				propertyDeclarationTypes = { enabled = true },
+				variableTypes = { enabled = false },
+			},
+		},
+	},
+})
+
+-- ESLint LSP: only attaches in projects that have an ESLint config file.
+vim.lsp.config("eslint", {
+	cmd = { "vscode-eslint-language-server", "--stdio" },
+	filetypes = {
+		"javascript",
+		"javascriptreact",
+		"javascript.jsx",
+		"typescript",
+		"typescriptreact",
+		"typescript.tsx",
+	},
+	workspace_required = true,
+	root_markers = {
+		"eslint.config.js",
+		"eslint.config.mjs",
+		"eslint.config.cjs",
+		"eslint.config.ts",
+		"eslint.config.mts",
+		"eslint.config.cts",
+		".eslintrc",
+		".eslintrc.js",
+		".eslintrc.cjs",
+		".eslintrc.yaml",
+		".eslintrc.yml",
+		".eslintrc.json",
+	},
+	before_init = function(_, config)
+		local root_dir = config.root_dir
+		if root_dir then
+			config.settings = config.settings or {}
+			config.settings.workspaceFolder = {
+				uri = root_dir,
+				name = vim.fn.fnamemodify(root_dir, ":t"),
+			}
+			local flat_configs = {
+				"eslint.config.js",
+				"eslint.config.mjs",
+				"eslint.config.cjs",
+				"eslint.config.ts",
+				"eslint.config.mts",
+				"eslint.config.cts",
+			}
+			for _, fname in ipairs(flat_configs) do
+				if vim.uv.fs_stat(root_dir .. "/" .. fname) then
+					config.settings.experimental = config.settings.experimental or {}
+					config.settings.experimental.useFlatConfig = true
+					break
+				end
+			end
+		end
+	end,
+	settings = {
+		validate = "on",
+		packageManager = vim.NIL,
+		useESLintClass = false,
+		experimental = { useFlatConfig = false },
+		codeActionOnSave = { enable = false, mode = "all" },
+		format = false, -- oxfmt handles formatting via conform.nvim
+		quiet = false,
+		onIgnoredFiles = "off",
+		rulesCustomizations = {},
+		run = "onType",
+		problems = { shortenToSingleLine = false },
+		nodePath = "",
+		workingDirectory = { mode = "location" },
+		codeAction = {
+			disableRuleComment = { enable = true, location = "separateLine" },
+			showDocumentation = { enable = true },
+		},
+	},
+	handlers = {
+		["eslint/openDoc"] = function(_, result)
+			if result then
+				vim.ui.open(result.url)
+			end
+			return {}
+		end,
+		["eslint/confirmESLintExecution"] = function()
+			return 4 -- approved
+		end,
+		["eslint/probeFailed"] = function()
+			vim.notify("[lsp] ESLint probe failed.", vim.log.levels.WARN)
+			return {}
+		end,
+		["eslint/noLibrary"] = function()
+			vim.notify("[lsp] Unable to find ESLint library.", vim.log.levels.WARN)
+			return {}
+		end,
+	},
+})
+
+-- Tailwind CSS LSP: attaches for v3 (tailwind.config.*) and v4 ("tailwindcss" in package.json).
+vim.lsp.config("tailwindcss", {
+	cmd = { "tailwindcss-language-server", "--stdio" },
+	filetypes = {
+		"html",
+		"css",
+		"scss",
+		"less",
+		"javascript",
+		"javascriptreact",
+		"typescript",
+		"typescriptreact",
+		"blade",
+	},
+	root_dir = function(bufnr, on_dir)
+		local fname = vim.api.nvim_buf_get_name(bufnr)
+		local tw_config = vim.fs.root(fname, {
+			"tailwind.config.js",
+			"tailwind.config.cjs",
+			"tailwind.config.mjs",
+			"tailwind.config.ts",
+		})
+		if tw_config then
+			on_dir(tw_config)
+			return
+		end
+		local pkg_root = vim.fs.root(fname, { "package.json" })
+		if pkg_root then
+			local ok, lines = pcall(vim.fn.readfile, pkg_root .. "/package.json")
+			if ok and table.concat(lines, "\n"):find('"tailwindcss"', 1, true) then
+				on_dir(pkg_root)
+			end
+		end
+	end,
+	settings = {
+		tailwindCSS = {
+			validate = true,
+			classAttributes = { "class", "className", "class:list", "classList", "ngClass" },
+			lint = {
+				cssConflict = "warning",
+				invalidApply = "error",
+				invalidScreen = "error",
+				invalidVariant = "error",
+				invalidConfigPath = "error",
+				invalidTailwindDirective = "error",
+				recommendedVariantOrder = "warning",
+			},
+			experimental = {
+				classRegex = {
+					{ "cva\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]" },
+					{ "cn\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]" },
+					{ "clsx\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]" },
+				},
+			},
+		},
+	},
+})
+
 vim.lsp.config("*", {
 	on_attach = require("custom.lsp_attach").on_attach,
 })
@@ -70,6 +269,9 @@ vim.lsp.enable("bashls")
 vim.lsp.enable("pylsp")
 vim.lsp.enable("gopls")
 vim.lsp.enable("intelephense")
+vim.lsp.enable("vtsls")
+vim.lsp.enable("eslint")
+vim.lsp.enable("tailwindcss")
 
 return {
 	{
@@ -84,7 +286,17 @@ return {
 		event = "VeryLazy",
 		config = function()
 			require("mason-lspconfig").setup({
-				ensure_installed = { "lua_ls", "stylua", "bashls", "pylsp", "gopls", "intelephense" },
+				ensure_installed = {
+					"lua_ls",
+					"stylua",
+					"bashls",
+					"pylsp",
+					"gopls",
+					"intelephense",
+					"vtsls",
+					"eslint",
+					"tailwindcss",
+				},
 			})
 		end,
 	},

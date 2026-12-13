@@ -79,6 +79,26 @@ vim.api.nvim_create_autocmd("FileType", {
 	end,
 })
 
+-- JS/TS/React convention: 2 spaces, matching what oxfmt formats to
+vim.api.nvim_create_autocmd("FileType", {
+	pattern = {
+		"javascript",
+		"javascriptreact",
+		"typescript",
+		"typescriptreact",
+		"css",
+		"scss",
+		"html",
+		"json",
+		"jsonc",
+	},
+	callback = function(ev)
+		vim.bo[ev.buf].expandtab = true
+		vim.bo[ev.buf].shiftwidth = 2
+		vim.bo[ev.buf].tabstop = 2
+	end,
+})
+
 -- boot.dev lessons in ~/projects/learing: a lesson's code files mirror the code blocks of its note
 -- (_scripts/run-lesson.py). Sync before reading so the buffer has the note's latest code, and after writing so the
 -- note gets ours. <localleader>r / <localleader>t run the code / tests; the output lands in the note.
