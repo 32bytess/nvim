@@ -27,9 +27,12 @@ vim.keymap.set("n", "<leader>tt", term.toggle, { desc = "Toggle terminal float",
 -- ─── Mobile / ADB ───────────────────────────────────────────────────────────
 
 vim.keymap.set("n", "<leader>aa", function()
+	local script = vim.fn.stdpath("config") .. "/scripts/adb-wifi"
 	local buf = vim.api.nvim_create_buf(false, true)
-	local width = math.floor(vim.o.columns * 0.5)
-	local height = 20
+	vim.bo[buf].bufhidden = "wipe"
+
+	local width = math.min(math.max(math.floor(vim.o.columns * 0.5), 54), vim.o.columns - 4)
+	local height = math.min(30, vim.o.lines - 4)
 	local win = vim.api.nvim_open_win(buf, true, {
 		relative = "editor",
 		width = width,
@@ -41,10 +44,19 @@ vim.keymap.set("n", "<leader>aa", function()
 		title = " ADB WiFi Pair ",
 		title_pos = "center",
 	})
-	vim.fn.jobstart("adb-wifi", {
-		term = true,
-		on_exit = function()
+
+	vim.keymap.set("n", "q", function()
+		if vim.api.nvim_win_is_valid(win) then
 			vim.api.nvim_win_close(win, true)
+		end
+	end, { buffer = buf, silent = true })
+
+	vim.fn.jobstart({ script }, {
+		term = true,
+		on_exit = function(_, code)
+			if (code == 0 or code == 130) and vim.api.nvim_win_is_valid(win) then
+				vim.api.nvim_win_close(win, true)
+			end
 		end,
 	})
 	vim.cmd("startinsert")

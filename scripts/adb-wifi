@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Ensure adb is on PATH even when Neovim is launched from a GUI without shell profile PATH
+if ! command -v adb >/dev/null 2>&1; then
+	for candidate in "${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" "$HOME/Android/Sdk/platform-tools/adb"; do
+		if [[ -x "$candidate" ]]; then
+			adb_dir=$(dirname "$candidate")
+			export PATH="$adb_dir:$PATH"
+			break
+		fi
+	done
+fi
+
+if ! command -v adb >/dev/null 2>&1; then
+	echo "Error: 'adb' not found on PATH."
+	echo "Install Android platform-tools and ensure 'adb' is in PATH."
+	exit 1
+fi
+
+adb start-server >/dev/null 2>&1 || true
+
+list_wireless_devices() {
+	adb devices 2>/dev/null | awk 'NR>1 && $2=="device" && ($1 ~ /:/ || $1 ~ /_adb-tls-connect/) { print $1 }'
+}
+
+# Try connecting any discovered _adb-tls-connect._tcp services not already connected.
+# Returns 0 if at least one new device connected.
+try_connect_mdns() {
+	local existing connected=0
+	existing=$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" { print $1 }')
+
+	while IFS=$'\t' read -r instance _stype addr; do
+		[[ -n "$addr" ]] || continue
+		if grep -Fqx "$addr" <<<"$existing" || grep -Fq "${instance}._adb-tls-connect" <<<"$existing"; then
+			continue
+		fi
+		if adb connect "$addr" 2>/dev/null | grep -qiE "^connected to"; then
+			connected=1
+		fi
+	done < <(adb mdns services 2>/dev/null | awk '/_adb-tls-connect\._tcp/ { print $1 "\t" $2 "\t" $NF }')
+
+	return $((1 - connected))
+}
+
+run_qr_pair() {
+	local before_devices
+	before_devices=$(list_wireless_devices)
+
+	if adb --help 2>&1 | grep -q -- '--qr'; then
+		adb pair --qr
+	else
+		echo "Error: your adb version does not support 'adb pair --qr'."
+		echo "Update Android platform-tools (35.0.2+)."
+		exit 1
+	fi
+
+	echo ""
+	echo "Waiting for wireless connection..."
+	local connected=0
+	for _ in $(seq 1 10); do
+		local after_devices
+		after_devices=$(list_wireless_devices)
+		if [[ -n "$after_devices" && "$after_devices" != "$before_devices" ]]; then
+			connected=1
+			break
+		fi
+		if try_connect_mdns; then
+			connected=1
+			break
+		fi
+		sleep 1
+	done
+
+	echo ""
+	if [[ "$connected" -eq 1 ]]; then
+		echo "Connected devices:"
+		adb devices | awk 'NR>1 && NF { print "  " $0 }'
+	else
+		echo "Paired, but auto-connect did not detect the device yet."
+		echo "Keep Wireless debugging ON and run: adb connect <IP>:<PORT>"
+	fi
+
+	echo ""
+	read -r -n 1 -p "Press any key to close..."
+	echo ""
+}
+
+# If not forced to pair, try reconnecting an already-paired device advertising over mDNS
+if [[ "${1:-}" != "--pair" ]]; then
+	if try_connect_mdns; then
+		echo "Reconnected paired wireless device:"
+		adb devices | awk 'NR>1 && NF { print "  " $0 }'
+		echo ""
+		read -r -n 1 -p "Press [p] to pair another device, or any other key to close... " key
+		echo ""
+		if [[ "$key" != "p" && "$key" != "P" ]]; then
+			exit 0
+		fi
+		echo ""
+	fi
+fi
+
+# Show currently connected devices if any
+current=$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device" { print "  " $0 }')
+if [[ -n "$current" ]]; then
+	echo "Currently connected:"
+	echo "$current"
+	echo ""
+fi
+
+run_qr_pair
